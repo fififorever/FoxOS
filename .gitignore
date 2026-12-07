@@ -1,0 +1,13 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+# Runtime output at the repository root. Source routes also use directories named logs.
+/logs/
+runner/bin/
+runner/*.exe
+/backups/
+/.reports/
+/*.sql

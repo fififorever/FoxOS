@@ -1,0 +1,319 @@
+.about-foxos {
+  position: fixed;
+  inset: 0;
+  width: min(68rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 1.5rem;
+  background: #15171e;
+  color: #e9eaf0;
+  box-shadow: 0 24px 90px rgb(0 0 0 / 0.6);
+}
+
+.about-foxos::backdrop {
+  background: rgb(8 9 15 / 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.about-foxos-frame {
+  display: flex;
+  max-height: calc(100dvh - 2rem - 2px);
+  flex-direction: column;
+}
+
+.about-foxos-header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 1rem;
+  padding: 1.5rem 1.5rem 1.25rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  background: radial-gradient(ellipse at 0 0, rgb(255 122 61 / 0.1), transparent 70%);
+}
+
+.about-foxos-mark,
+.about-foxos-close,
+.about-foxos-app-icon {
+  display: grid;
+  place-items: center;
+}
+
+.about-foxos-mark {
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid rgb(255 122 61 / 0.25);
+  border-radius: 0.9rem;
+  background: rgb(255 122 61 / 0.12);
+  color: #ff8c58;
+}
+
+.about-foxos-header h2 {
+  font-size: clamp(1.5rem, 4vw, 2.125rem);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+
+.about-foxos-header p {
+  max-width: 73ch;
+  margin-top: 0.4rem;
+  color: #b4b7c5;
+  font-size: 0.925rem;
+  line-height: 1.55;
+}
+
+.about-foxos-close {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.65rem;
+  color: #a0a4b3;
+}
+
+.about-foxos-close:hover {
+  background: rgb(255 255 255 / 0.07);
+  color: #e9eaf0;
+}
+
+.about-foxos-content {
+  min-height: 0;
+  padding: 0.875rem 1.5rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.about-foxos-topics,
+.about-foxos-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.5rem;
+}
+
+.about-foxos-topics {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.about-foxos-apps {
+  margin: 0.75rem 0;
+}
+
+.about-foxos-topics button,
+.about-foxos-apps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.425rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0.65rem;
+  color: #b4b7c5;
+  font-size: 0.84rem;
+  font-weight: 550;
+  line-height: 1.25;
+}
+
+.about-foxos-topics button {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.about-foxos-apps button svg {
+  flex: none;
+}
+
+.about-foxos-topics button:hover,
+.about-foxos-apps button:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #e9eaf0;
+}
+
+.about-foxos-topics button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--preview-tint) 32%, transparent);
+  background: color-mix(in srgb, var(--preview-tint) 12%, transparent);
+  color: var(--preview-tint);
+}
+
+.about-foxos-apps button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--preview-tint) 35%, transparent);
+  color: #f4f4f8;
+}
+
+.about-foxos-apps button[aria-pressed='true'] svg {
+  color: var(--preview-tint);
+}
+
+.about-foxos button:focus-visible,
+.about-foxos a:focus-visible {
+  outline: 2px solid #ffad87;
+  outline-offset: 2px;
+}
+
+.about-foxos-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) minmax(15rem, 1fr);
+  gap: 1.125rem;
+  align-items: start;
+}
+
+.about-foxos-detail {
+  padding: 1rem 0.625rem 0.5rem 0.375rem;
+}
+
+.about-foxos-detail h3 {
+  margin-top: 0.625rem;
+  color: #f4f4f8;
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.about-foxos-detail p {
+  margin-top: 0.625rem;
+  color: #c7cad6;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.about-foxos-app-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--preview-tint) 13%, transparent);
+  color: var(--preview-tint);
+}
+
+.about-foxos-preview {
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 1rem;
+  background: #101218;
+}
+
+.about-foxos-screenshot {
+  padding: 0.75rem;
+  background:
+    radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--preview-tint) 20%, transparent), transparent 90%),
+    #181a24;
+}
+
+.about-foxos-screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+  background: #15171e;
+  box-shadow:
+    0 10px 24px rgb(0 0 0 / 0.38),
+    0 0 0 1px rgb(255 255 255 / 0.1);
+}
+
+.about-foxos-preview figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.75rem;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  color: #a0a4b3;
+  font-size: 0.78rem;
+}
+
+.about-foxos-preview a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 0.2rem;
+  color: #d9dbe4;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.about-foxos-preview a:hover {
+  color: var(--preview-tint);
+}
+
+.about-foxos-availability {
+  margin-top: 0.875rem;
+  color: #a0a4b3;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 49rem) {
+  .about-foxos-showcase {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+  }
+
+  .about-foxos-detail {
+    padding: 0 0.125rem;
+  }
+
+  .about-foxos-detail .about-foxos-app-icon {
+    display: none;
+  }
+
+  .about-foxos-detail h3 {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 42rem) {
+  .about-foxos {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+    border-radius: 1rem;
+  }
+
+  .about-foxos-frame {
+    max-height: calc(100dvh - 1rem - 2px);
+  }
+
+  .about-foxos-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 1rem;
+  }
+
+  .about-foxos-mark {
+    display: none;
+  }
+
+  .about-foxos-header > div {
+    display: contents;
+  }
+
+  .about-foxos-header h2 {
+    grid-area: 1 / 1;
+  }
+
+  .about-foxos-close {
+    grid-area: 1 / 2;
+  }
+
+  .about-foxos-header p {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .about-foxos-content {
+    padding: 0.75rem 0.875rem 0.875rem;
+  }
+
+  .about-foxos-topics button,
+  .about-foxos-apps button {
+    padding-inline: 0.6rem;
+    font-size: 0.8rem;
+  }
+
+  .about-foxos-screenshot {
+    padding: 0.5rem;
+  }
+}

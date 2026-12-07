@@ -1,0 +1,13 @@
+.git
+.vscode
+docs
+tests
+tools
+.env
+.env.*
+node_modules
+dist
+logs
+.reports
+backups
+*.tsbuildinfo

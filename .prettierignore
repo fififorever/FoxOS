@@ -1,0 +1,8 @@
+node_modules/
+dist/
+logs/
+.reports/
+package-lock.json
+.env
+.env.*
+README.md

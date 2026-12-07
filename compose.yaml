@@ -1,0 +1,54 @@
+services:
+  foxos:
+    image: ${FOXOS_IMAGE:-foxos:local}
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - '${FOXOS_BIND_ADDRESS:-127.0.0.1}:${FOXOS_PORT:-3000}:3000'
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: 3306
+      DATABASE_NAME: ${MARIADB_DATABASE:-foxos}
+      DATABASE_USER: ${MARIADB_USER:-foxos}
+      DATABASE_PASSWORD: ${MARIADB_PASSWORD:?Run npm run setup first}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      WIDGET_SECRET_KEY: ${WIDGET_SECRET_KEY:-}
+      WIDGET_SECRET_KEY_PREVIOUS: ${WIDGET_SECRET_KEY_PREVIOUS:-}
+      GITEA_URL: ${GITEA_URL:-}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      ANILIST_CLIENT_ID: ${ANILIST_CLIENT_ID:-}
+      ANILIST_CLIENT_SECRET: ${ANILIST_CLIENT_SECRET:-}
+      ANILIST_REDIRECT_URI: ${ANILIST_REDIRECT_URI:-}
+      CARE_WORKER: ${CARE_WORKER:-true}
+      CARE_TICK_MS: ${CARE_TICK_MS:-30000}
+      CARE_FOLLOWUP_DELAY_MS: ${CARE_FOLLOWUP_DELAY_MS:-1800000}
+      CARE_MISSED_DOSE_DELAY_MS: ${CARE_MISSED_DOSE_DELAY_MS:-7200000}
+      NOTIFY_MAX_ATTEMPTS: ${NOTIFY_MAX_ATTEMPTS:-3}
+      ANIME_WORKER: ${ANIME_WORKER:-true}
+      ANIME_TICK_MS: ${ANIME_TICK_MS:-300000}
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 15s
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-foxos}
+      MARIADB_USER: ${MARIADB_USER:-foxos}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  database:
