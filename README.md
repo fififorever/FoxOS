@@ -23,6 +23,8 @@ Get straight to your notes, plans, and memories on the Official FoxOS hosted ins
 - **Try the full workspace free for 30 days.** Eligible accounts can activate a one-time, card-free free trial in **Settings → Billing**.
 - **Give 30 days and get 30 days.** Create your referral link in **Settings → Billing → Refer a friend**. When a friend signs up with your link, you each earn 30 days of hosted workspace access. Referral credits stack across new signups.
 
+**[Open Official FoxOS](https://fox.feefer.net)**
+
 ## Features
 
 - **Write and remember.** Markdown notes, a journal, an idea inbox, memories, collections, and letters to your future self.
