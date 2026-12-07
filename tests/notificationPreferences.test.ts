@@ -1,5 +1,5 @@
 ﻿import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { APP_IDS } from '../shared/apps.ts'
 import { defaultCareSettings } from '../shared/care/models.ts'
 import { appNotificationEnabled, appNotificationPreference } from '../shared/notificationPreferences.ts'
@@ -97,3 +97,5 @@ test('real delivery honors Discord preferences for every app and never bypasses 
     ids.generate = originalGenerate
   }
 })
+
+after(() => db.pool.end())

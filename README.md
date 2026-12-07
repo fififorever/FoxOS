@@ -8,12 +8,20 @@
 
 <p align="center">
   <a href="#quick-start">Get started</a> ·
+  <a href="#try-official-foxos">Official FoxOS</a> ·
   <a href="#features">Features</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#development">Development</a>
 </p>
 
 FoxOS Lite brings your notes, projects, memories, and everyday tools into a self-hosted workspace. Open apps in windows, arrange your desktop, add widgets, and pick up where you left off—from your computer or your phone.
+
+## Try Official FoxOS
+
+Get straight to your notes, plans, and memories on the Official FoxOS hosted instance.
+
+- **Try the full workspace free for 30 days.** Eligible accounts can activate a one-time, card-free free trial in **Settings → Billing**.
+- **Give 30 days and get 30 days.** Create your referral link in **Settings → Billing → Refer a friend**. When a friend signs up with your link, you each earn 30 days of hosted workspace access. Referral credits stack across new signups.
 
 ## Features
 
