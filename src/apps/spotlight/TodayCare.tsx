@@ -8,6 +8,7 @@ import { refreshCare } from '@/os/care/runtime'
 import {
   careToday,
   doseStatus,
+  earlyDoseAt,
   logDose,
   nextAllowedDose,
   nextDose,
@@ -75,7 +76,7 @@ export function TodayCare({ embedded = false, empty = null }: { embedded?: boole
   const due = active.filter((m) => doseStatus(m, now) === 'due')
   const upcoming = active
     .filter((m) => doseStatus(m, now) === 'upcoming')
-    .map((m) => ({ med: m, at: nextDose(m, now)! }))
+    .map((m) => ({ med: m, at: nextDose(m, now)!, earlyFor: earlyDoseAt(m, now) }))
     .sort((a, b) => a.at - b.at)
   const asNeeded = active.filter((m) => m.scheduleKind === 'AS_NEEDED')
   const soon = appointments
@@ -95,9 +96,15 @@ export function TodayCare({ embedded = false, empty = null }: { embedded?: boole
 
   if (!due.length && !upcoming.length && !asNeeded.length && !soon.length && !goalRows.length) return <>{empty}</>
 
-  const act = (med: Medication, action: 'take' | 'skip' | 'snooze') => {
+  const act = (med: Medication, action: 'take' | 'skip' | 'snooze', earlyFor?: number) => {
     if (action === 'snooze') snoozeDose(med, 15)
-    else logDose(med, action === 'take' ? 'TAKEN' : 'SKIPPED')
+    else if (!logDose(med, action === 'take' ? 'TAKEN' : 'SKIPPED', { earlyFor })) {
+      const message =
+        earlyFor === undefined ? 'This dose is unavailable.' : 'This dose is no longer available to log early.'
+      notify({ title: med.name, message, icon: 'medications' })
+      refreshCare()
+      return
+    }
     notify({
       title: med.name,
       message:
@@ -157,19 +164,29 @@ export function TodayCare({ embedded = false, empty = null }: { embedded?: boole
                   </button>
                 </div>
               ))}
-              {upcoming.map(({ med, at }) => (
-                <button
-                  key={med.id}
-                  type="button"
-                  onClick={() => launchApp('medications', { id: med.id })}
-                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1 text-left hover:bg-hover"
-                >
-                  <span className="w-16 shrink-0 text-[0.8rem] text-muted tabular-nums">{time(at, tz)}</span>
-                  <span className="min-w-0 flex-1 truncate text-[0.86rem]">
-                    {med.name}
-                    {med.dosage && <span className="ml-1.5 text-faint">{med.dosage}</span>}
-                  </span>
-                </button>
+              {upcoming.map(({ med, at, earlyFor }) => (
+                <div key={med.id} className="-mx-2 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => launchApp('medications', { id: med.id })}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1 text-left hover:bg-hover"
+                  >
+                    <span className="w-16 shrink-0 text-[0.8rem] text-muted tabular-nums">{time(at, tz)}</span>
+                    <span className="min-w-0 flex-1 truncate text-[0.86rem]">
+                      {med.name}
+                      {med.dosage && <span className="ml-1.5 text-faint">{med.dosage}</span>}
+                    </span>
+                  </button>
+                  {earlyFor !== null && (
+                    <button
+                      type="button"
+                      onClick={() => act(med, 'take', earlyFor)}
+                      className="mr-2 flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[0.78rem] font-medium text-accent-fg hover:brightness-110"
+                    >
+                      <Check size={13} /> Log early
+                    </button>
+                  )}
+                </div>
               ))}
               {asNeeded.length > 0 && (
                 <p className="text-[0.76rem] text-faint">

@@ -103,14 +103,41 @@ export function nextReminderAt(med: Medication, timezone: string, after: number)
   return getNextOccurrence(medicationSchedule(med, timezone), new Date(after))?.getTime() ?? null
 }
 
-/** True when a TAKEN or SKIPPED log answers the reminder sent at `since`. */
+/** True when a regular TAKEN or SKIPPED log answers the reminder sent at `since`. */
 export function doseHandled(logs: MedicationLog[], medicationId: string, since: number): boolean {
   return logs.some(
     (l) =>
       l.medicationId === medicationId &&
+      !l.loggedEarly &&
       (l.status === 'TAKEN' || l.status === 'SKIPPED') &&
       (l.takenAt >= since || l.created >= since),
   )
+}
+
+export function earlyDoseHandled(logs: MedicationLog[], medicationId: string, slot: number): boolean {
+  return logs.some(
+    (l) =>
+      l.medicationId === medicationId &&
+      l.loggedEarly &&
+      l.scheduledFor === slot &&
+      (l.status === 'TAKEN' || l.status === 'SKIPPED'),
+  )
+}
+
+/** Step over answered occurrences while keeping the original schedule as the anchor. */
+export function advancePastEarlyDoses(
+  med: Medication,
+  timezone: string,
+  logs: MedicationLog[],
+  next: number | null,
+  through = Infinity,
+): number | null {
+  while (next !== null && next <= through && earlyDoseHandled(logs, med.id, next)) {
+    const following = nextReminderAt(med, timezone, next)
+    if (following !== null && following <= next) return null
+    next = following
+  }
+  return next
 }
 
 /**
@@ -186,6 +213,7 @@ export async function runCareTick(
     const state = states.get(med.id)
     if (!state || state.rev !== med.scheduleRev) save(rearm(med, state, tz, now))
   }
+  const activeScheduled = meds.filter((m) => m.isActive && m.scheduleKind !== 'AS_NEEDED')
 
   // Apply snoozes: the newest SNOOZED log for the current cycle moves the reminder once.
   if (meds.length) {
@@ -205,12 +233,18 @@ export async function runCareTick(
     }
   }
 
+  // Keep a future occurrence pending so deleting an early log can restore its reminder.
+  for (const med of activeScheduled) {
+    const state = states.get(med.id)!
+    const next = advancePastEarlyDoses(med, tz, await logs(), state.nextReminderAt, now)
+    if (next !== state.nextReminderAt) save({ ...state, nextReminderAt: next, finished: next === null })
+  }
+
   if (changed.size) {
     await repo.put('medstate', [...changed.values()])
     changed.clear()
   }
 
-  const activeScheduled = meds.filter((m) => m.isActive && m.scheduleKind !== 'AS_NEEDED')
   const anyDue = activeScheduled.some((m) => {
     const s = states.get(m.id)!
     return s.nextReminderAt !== null && s.nextReminderAt <= now
@@ -227,6 +261,14 @@ export async function runCareTick(
     for (const med of due) {
       const state = states.get(med.id)!
       const firedAt = state.nextReminderAt ?? now
+      if (firedAt > now) {
+        if (earlyDoseHandled(await logs(), med.id, firedAt)) continue
+        if (
+          med.allowEarlySameDay &&
+          dayKey(getZonedParts(new Date(firedAt), tz)) !== dayKey(getZonedParts(new Date(now), tz))
+        )
+          continue
+      }
       // Advance from the scheduled time so delayed ticks don't drift, but never into the past.
       let next = nextReminderAt(med, tz, firedAt) ?? nextReminderAt(med, tz, now)
       if (next !== null && next <= now) next = nextReminderAt(med, tz, now)
@@ -287,7 +329,10 @@ export async function runCareTick(
   for (const med of followups) {
     const state = states.get(med.id)!
     const remindedAt = state.lastReminderSentAt!
-    const handled = doseHandled(await logs(), med.id, reminderAnsweredFrom(state, med, tz)!)
+    const entries = await logs()
+    const handled =
+      earlyDoseHandled(entries, med.id, state.lastReminderSlot ?? remindedAt) ||
+      doseHandled(entries, med.id, reminderAnsweredFrom(state, med, tz)!)
     let next = state
     if (!state.followupSent && remindedAt <= now - config.followupDelayMs) {
       next = { ...next, followupSent: true }

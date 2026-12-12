@@ -33,6 +33,8 @@ export type Medication = Base & {
   startDate: number | null
   endDate: number | null
   isActive: boolean
+  /** Allow logging a scheduled dose before its time on the same day in the care timezone. */
+  allowEarlySameDay?: boolean
   /** null = supply tracking off. */
   quantityRemaining: number | null
   quantityPerDose: number
@@ -53,6 +55,8 @@ export type MedicationLog = Base & {
   status: DoseStatus
   /** The reminder occurrence this log answers, when known. */
   scheduledFor: number | null
+  /** This log answers the exact occurrence in scheduledFor. */
+  loggedEarly?: boolean
   takenAt: number
   notes: string
   /** SNOOZED only: when the reminder should fire again. */

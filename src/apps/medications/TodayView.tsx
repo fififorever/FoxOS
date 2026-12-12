@@ -2,7 +2,16 @@ import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode
 import { AlarmClock, Check, Clock, Pill, Plus, SkipForward } from 'lucide-react'
 import type { Medication, MedicationLog } from '@shared/care/models'
 import { refreshCare } from '@/os/care/runtime'
-import { careTimezone, doseStatus, dueSince, logDose, nextAllowedDose, nextDose, snoozeDose } from '@/os/care/services'
+import {
+  careTimezone,
+  doseStatus,
+  dueSince,
+  earlyDoseAt,
+  logDose,
+  nextAllowedDose,
+  nextDose,
+  snoozeDose,
+} from '@/os/care/services'
 import { kvGet, kvSet } from '@/os/kv'
 import { notify } from '@/os/notifications/store'
 import { useContextMenu } from '@/os/ui/contextMenu'
@@ -51,14 +60,15 @@ function MedRow({ med, variant, now }: { med: Medication; variant: 'due' | 'upco
   const next = nextDose(med, now)
   const supply = supplyInfo(med)
   const allowedAt = variant === 'as-needed' ? nextAllowedDose(med, now) : null
+  const earlyFor = variant === 'upcoming' ? earlyDoseAt(med, now) : null
 
-  const act = (status: 'TAKEN' | 'SKIPPED') => {
-    if (!logDose(med, status)) {
-      notify({
-        title: `${med.name}: not yet`,
-        message: 'The minimum time since your last dose has not passed.',
-        icon: 'medications',
-      })
+  const act = (status: 'TAKEN' | 'SKIPPED', earlyFor?: number) => {
+    if (!logDose(med, status, { earlyFor })) {
+      const message =
+        earlyFor === undefined
+          ? 'The minimum time since your last dose has not passed.'
+          : 'This dose is no longer available to log early.'
+      notify({ title: med.name, message, icon: 'medications' })
       refreshCare()
       return
     }
@@ -108,7 +118,7 @@ function MedRow({ med, variant, now }: { med: Medication; variant: 'due' | 'upco
               <Badge>as needed</Badge>
             )
           ) : (
-            <Badge>{formatRelative(next, now)}</Badge>
+            <Badge>{earlyFor === null ? formatRelative(next, now) : formatTime(earlyFor)}</Badge>
           )}
           {supply?.low && (
             <Badge className={supply.empty ? 'bg-red-500/15 text-red-400' : 'bg-amber-500/15 text-amber-500'}>
@@ -129,6 +139,11 @@ function MedRow({ med, variant, now }: { med: Medication; variant: 'due' | 'upco
             <SkipForward size={14} /> Skip
           </Button>
         </div>
+      )}
+      {earlyFor !== null && (
+        <Button variant="primary" className="mt-3 w-full" onClick={() => act('TAKEN', earlyFor)}>
+          <Check size={14} /> Log dose early
+        </Button>
       )}
       {variant === 'as-needed' &&
         (allowedAt !== null ? (
@@ -250,7 +265,7 @@ export function TodayView({
       )}
 
       <Section
-        title="Next 24 hours"
+        title="Upcoming"
         action={
           <button
             type="button"

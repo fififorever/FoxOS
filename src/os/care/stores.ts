@@ -30,6 +30,7 @@ export const medicationStore = createRecordStore<Medication>('medications', () =
   startDate: null,
   endDate: null,
   isActive: true,
+  allowEarlySameDay: false,
   quantityRemaining: null,
   quantityPerDose: 1,
   refillThresholdDays: 7,

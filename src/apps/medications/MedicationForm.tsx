@@ -26,6 +26,7 @@ type FormState = {
   startDate: string
   endDate: string
   isActive: boolean
+  allowEarlySameDay: boolean
   trackSupply: boolean
   quantityRemaining: string
   quantityPerDose: string
@@ -48,6 +49,7 @@ function initialState(med?: Medication): FormState {
     startDate: toDayInput(med?.startDate ?? null),
     endDate: toDayInput(med?.endDate ?? null),
     isActive: med?.isActive ?? true,
+    allowEarlySameDay: med?.allowEarlySameDay ?? false,
     trackSupply: med ? med.quantityRemaining !== null : false,
     quantityRemaining: med?.quantityRemaining != null ? String(med.quantityRemaining) : '30',
     quantityPerDose: med ? String(med.quantityPerDose) : '1',
@@ -128,6 +130,7 @@ export function MedicationForm({
       startDate: fromDayInput(form.startDate),
       endDate: fromDayInput(form.endDate, true),
       isActive: form.isActive,
+      allowEarlySameDay: kind !== 'AS_NEEDED' && form.allowEarlySameDay,
       quantityRemaining: form.trackSupply ? Number(form.quantityRemaining) : null,
       quantityPerDose: form.trackSupply ? Number(form.quantityPerDose) : 1,
       refillThresholdDays: Number(form.refillThresholdDays) || 7,
@@ -324,6 +327,22 @@ export function MedicationForm({
             className="font-mono"
           />
         </Field>
+      )}
+
+      {form.scheduleKind !== 'AS_NEEDED' && (
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[0.86rem] font-medium">Allow same-day early logging</p>
+            <p className="text-[0.76rem] text-faint">
+              Log a dose before its scheduled time on that day in your reminder timezone.
+            </p>
+          </div>
+          <Switch
+            label="Allow same-day early logging"
+            checked={form.allowEarlySameDay}
+            onChange={(v) => set('allowEarlySameDay', v)}
+          />
+        </div>
       )}
 
       <div className="grid grid-cols-2 gap-3">

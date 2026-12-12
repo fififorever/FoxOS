@@ -10,35 +10,31 @@ import {
   drawFooter,
   drawHeader,
   type ExportProfile,
-  PALETTE,
   renderDoc,
   sectionLabel,
 } from '@/lib/exportCanvas'
 
 const RIGHT_GUTTER = 128 // reserved column for the status/supply text
+const STATUS_COLORS = {
+  light: { active: '#059669', asNeeded: '#f59e0b', low: '#d97706', empty: '#dc2626' },
+  dark: { active: '#34d399', asNeeded: '#fbbf24', low: '#fbbf24', empty: '#f87171' },
+}
 
 function statusText(medication: Medication, isPrn: boolean): string {
   if (!medication.isActive) return isPrn ? 'Hidden' : 'Paused'
   return isPrn ? 'As needed' : 'Active'
 }
 
-function supplyText(medication: Medication): { label: string; low: boolean } | null {
-  return supplyInfo(medication)
-}
-
-function dotColor(medication: Medication, isPrn: boolean): string {
-  if (!medication.isActive) return PALETTE.faint
-  return isPrn ? '#f59e0b' : '#059669'
-}
-
 function drawRow(doc: Doc, medication: Medication, isPrn: boolean): void {
+  const { ink, muted, faint } = doc.palette
+  const colors = STATUS_COLORS[doc.theme]
   const contentX = doc.left + 22
   const detailWidth = doc.width - 22 - RIGHT_GUTTER
   const rowTop = doc.y
 
   // Status dot, centered on the name line.
   if (doc.paint) {
-    doc.ctx.fillStyle = dotColor(medication, isPrn)
+    doc.ctx.fillStyle = medication.isActive ? (isPrn ? colors.asNeeded : colors.active) : faint
     doc.ctx.beginPath()
     doc.ctx.arc(doc.left + 6, rowTop + 9, 4.5, 0, Math.PI * 2)
     doc.ctx.fill()
@@ -50,20 +46,20 @@ function drawRow(doc: Doc, medication: Medication, isPrn: boolean): void {
     size: 12,
     weight: 600,
     align: 'right',
-    color: medication.isActive ? PALETTE.ink : PALETTE.faint,
+    color: medication.isActive ? ink : faint,
   })
-  const supply = supplyText(medication)
+  const supply = supplyInfo(medication)
   if (supply) {
     doc.drawText(supply.label, doc.right, rowTop + 17, {
       size: 11,
       weight: 500,
       align: 'right',
-      color: supply.low ? (medication.quantityRemaining! <= 0 ? '#dc2626' : '#d97706') : PALETTE.faint,
+      color: supply.low ? (supply.empty ? colors.empty : colors.low) : faint,
     })
   }
 
   // Name.
-  doc.drawText(medication.name, contentX, rowTop, { size: 15.5, weight: 650, color: PALETTE.ink })
+  doc.drawText(medication.name, contentX, rowTop, { size: 15.5, weight: 650 })
   doc.y = rowTop + 22
 
   // Dose · schedule.
@@ -71,7 +67,7 @@ function drawRow(doc: Doc, medication: Medication, isPrn: boolean): void {
   const detail = dose ? `${dose}  ·  ${scheduleText(medication)}` : scheduleText(medication)
   doc.paragraph(detail, {
     size: 12.5,
-    color: PALETTE.muted,
+    color: muted,
     x: contentX,
     maxWidth: detailWidth,
     lineHeight: 17,
@@ -84,7 +80,7 @@ function drawRow(doc: Doc, medication: Medication, isPrn: boolean): void {
     doc.paragraph(instructions, {
       size: 12,
       italic: true,
-      color: PALETTE.muted,
+      color: muted,
       x: contentX,
       maxWidth: detailWidth,
       lineHeight: 16,
@@ -99,13 +95,13 @@ function drawRow(doc: Doc, medication: Medication, isPrn: boolean): void {
 function drawSection(doc: Doc, title: string, meds: Medication[], isPrn: boolean): void {
   sectionLabel(doc, title, meds.length)
   if (meds.length === 0) {
-    doc.line('None on file.', { size: 13, italic: true, color: PALETTE.faint })
+    doc.line('None on file.', { size: 13, italic: true, color: doc.palette.faint })
     return
   }
   meds.forEach((medication, index) => {
     if (index > 0) {
       doc.gap(11)
-      doc.rule(PALETTE.panelEdge)
+      doc.rule(doc.palette.panelEdge)
       doc.gap(11)
     }
     drawRow(doc, medication, isPrn)
@@ -113,6 +109,7 @@ function drawSection(doc: Doc, title: string, meds: Medication[], isPrn: boolean
 }
 
 export function buildMedicationsPng(medications: Medication[], profile: ExportProfile): HTMLCanvasElement {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
   const generatedAt = new Date()
   const scheduled = medications.filter((m) => m.scheduleKind !== 'AS_NEEDED')
   const prn = medications.filter((m) => m.scheduleKind === 'AS_NEEDED')
@@ -130,5 +127,5 @@ export function buildMedicationsPng(medications: Medication[], profile: ExportPr
     drawSection(doc, 'As-needed (PRN) medications', prn, true)
 
     drawFooter(doc, DISCLAIMER)
-  })
+  }, theme)
 }

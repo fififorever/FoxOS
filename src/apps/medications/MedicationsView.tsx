@@ -64,7 +64,7 @@ function statusLine(med: Medication, now: number): string {
   if (!med.isActive) return 'Reminders paused'
   if (effectiveState(med, now).finished) return 'Schedule ended'
   const next = nextDose(med, now)
-  return next ? `Next reminder ${formatRelative(next, now)}` : 'Reminders paused'
+  return next ? `Next reminder ${formatRelative(next, now)}` : 'No upcoming reminders'
 }
 
 export function MedicationsView({

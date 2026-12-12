@@ -1,7 +1,4 @@
-// Offscreen-canvas toolkit for the provider PNG exports (medications,
-// wellbeing). We draw to a canvas rather than screenshotting the DOM so the
-// output stays a clean, print-friendly white "document" regardless of the
-// user's theme — and so we add no html2canvas/dom-to-image dependency.
+// Offscreen-canvas toolkit for the provider PNG exports.
 //
 // Layout runs in two passes over the same `layout` callback: pass 1 measures
 // (paint=false) to learn the content height, pass 2 paints at that height.
@@ -15,8 +12,7 @@ export const DOC_WIDTH = 720 // CSS px; PNG is DOC_WIDTH * EXPORT_SCALE wide
 export const DOC_PAD = 40
 export const CONTENT_WIDTH = DOC_WIDTH - DOC_PAD * 2
 
-// A fixed, legible light palette. The document is intentionally theme-neutral
-// (black-on-white prints cleanly); only the accent follows the user's choice.
+// The default palette for print-friendly exports.
 export const PALETTE = {
   paper: '#ffffff',
   ink: '#18181b',
@@ -26,6 +22,21 @@ export const PALETTE = {
   panel: '#f8fafc',
   panelEdge: '#eef2f7',
 } as const
+
+const PALETTES = {
+  light: PALETTE,
+  dark: {
+    paper: '#15171e',
+    ink: '#e9eaf0',
+    muted: '#a0a4b3',
+    faint: '#969bae',
+    hairline: '#3a3d4a',
+    panel: '#1e212a',
+    panelEdge: '#30323b',
+  },
+} as const
+
+type ExportTheme = keyof typeof PALETTES
 
 // Wellbeing level 0..5 → color / word. Mirrors components/MoodTrend.tsx
 // (solid semantic tones red→amber→emerald), index 0 = no check-in.
@@ -136,7 +147,12 @@ export class Doc {
     readonly paint: boolean,
     readonly left = DOC_PAD,
     readonly width = CONTENT_WIDTH,
+    readonly theme: ExportTheme = 'light',
   ) {}
+
+  get palette() {
+    return PALETTES[this.theme]
+  }
 
   get right(): number {
     return this.left + this.width
@@ -149,7 +165,7 @@ export class Doc {
   /** Paint text without moving the cursor. `yTop` is the top of the text box. */
   drawText(text: string, x: number, yTop: number, style: TextStyle): void {
     if (!this.paint) return
-    const { size, weight, italic, color = PALETTE.ink, align = 'left' } = style
+    const { size, weight, italic, color = this.palette.ink, align = 'left' } = style
     this.ctx.font = fontString({ size, weight, italic })
     this.ctx.fillStyle = color
     this.ctx.textAlign = align
@@ -178,7 +194,7 @@ export class Doc {
   }
 
   /** Horizontal hairline at the cursor; advances 1px. */
-  rule(color: string = PALETTE.hairline, inset = 0): void {
+  rule(color: string = this.palette.hairline, inset = 0): void {
     if (this.paint) {
       this.ctx.strokeStyle = color
       this.ctx.lineWidth = 1
@@ -194,8 +210,8 @@ export class Doc {
 // --- Document orchestration -------------------------------------------------
 
 /** Run `layout` once to measure, once to paint, and return the finished canvas. */
-export function renderDoc(layout: (doc: Doc) => void): HTMLCanvasElement {
-  const measurer = new Doc(scratchCtx(), false)
+export function renderDoc(layout: (doc: Doc) => void, theme: ExportTheme = 'light'): HTMLCanvasElement {
+  const measurer = new Doc(scratchCtx(), false, DOC_PAD, CONTENT_WIDTH, theme)
   layout(measurer)
   const height = Math.ceil(measurer.y + DOC_PAD)
 
@@ -204,11 +220,12 @@ export function renderDoc(layout: (doc: Doc) => void): HTMLCanvasElement {
   canvas.height = height * EXPORT_SCALE
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D unavailable')
+  const doc = new Doc(ctx, true, DOC_PAD, CONTENT_WIDTH, theme)
   ctx.scale(EXPORT_SCALE, EXPORT_SCALE)
-  ctx.fillStyle = PALETTE.paper
+  ctx.fillStyle = doc.palette.paper
   ctx.fillRect(0, 0, DOC_WIDTH, height)
 
-  layout(new Doc(ctx, true))
+  layout(doc)
   return canvas
 }
 
@@ -289,14 +306,14 @@ export function drawHeader(
   if (doc.paint) drawPillMark(doc.ctx, markX, markY, mark, accent)
 
   const textX = markX + mark + 14
-  doc.drawText(opts.title, textX, markY - 1, { size: 21, weight: 700, color: PALETTE.ink })
-  doc.drawText(opts.subtitle, textX, markY + 20, { size: 13, weight: 500, color: PALETTE.muted })
+  doc.drawText(opts.title, textX, markY - 1, { size: 21, weight: 700 })
+  doc.drawText(opts.subtitle, textX, markY + 20, { size: 13, weight: 500, color: doc.palette.muted })
 
   doc.y = markY + mark + 14
   const tz = opts.profile.timezone ? ` · ${opts.profile.timezone}` : ''
   doc.line(`Generated ${formatStamp(opts.generatedAt, opts.profile.timezone)}${tz}`, {
     size: 11.5,
-    color: PALETTE.faint,
+    color: doc.palette.faint,
   })
   doc.gap(8)
   doc.rule()
@@ -307,22 +324,21 @@ export function drawFooter(doc: Doc, note: string): void {
   doc.gap(20)
   doc.rule()
   doc.gap(11)
-  doc.paragraph(note, { size: 10.5, color: PALETTE.faint, lineHeight: 15 })
+  doc.paragraph(note, { size: 10.5, color: doc.palette.faint, lineHeight: 15 })
 }
 
-/** Small accent section label with an optional count, plus a hairline under it. */
+/** Section label with an optional count and a divider below it. */
 export function sectionLabel(doc: Doc, title: string, count?: number): void {
-  const accent = resolveAccent()
   doc.drawText(title.toUpperCase(), doc.left, doc.y, {
     size: 12,
     weight: 700,
-    color: accent,
+    color: doc.theme === 'dark' ? doc.palette.ink : resolveAccent(),
   })
   if (count !== undefined) {
     doc.drawText(String(count), doc.right, doc.y + 0.5, {
       size: 11.5,
       weight: 600,
-      color: PALETTE.faint,
+      color: doc.palette.faint,
       align: 'right',
     })
   }
