@@ -35,6 +35,8 @@ export type Medication = Base & {
   isActive: boolean
   /** Allow logging a scheduled dose before its time on the same day in the care timezone. */
   allowEarlySameDay?: boolean
+  /** Maximum minutes early when enabled. Null or absent allows the full scheduled day. */
+  earlyWindowMinutes?: number | null
   /** null = supply tracking off. */
   quantityRemaining: number | null
   quantityPerDose: number

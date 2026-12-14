@@ -65,9 +65,9 @@ function MedRow({ med, variant, now }: { med: Medication; variant: 'due' | 'upco
   const act = (status: 'TAKEN' | 'SKIPPED', earlyFor?: number) => {
     if (!logDose(med, status, { earlyFor })) {
       const message =
-        earlyFor === undefined
+        variant === 'as-needed'
           ? 'The minimum time since your last dose has not passed.'
-          : 'This dose is no longer available to log early.'
+          : 'This dose is no longer available to log.'
       notify({ title: med.name, message, icon: 'medications' })
       refreshCare()
       return

@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import { advancePastEarlyDoses, earlyDoseHandled, nextReminderAt, reminderAnsweredFrom } from '@shared/care/engine'
+import {
+  advancePastEarlyDoses,
+  canLogDoseEarly,
+  earlyDoseHandled,
+  nextReminderAt,
+  reminderAnsweredFrom,
+} from '@shared/care/engine'
 import { latestPassedSlot, MAX_GOAL_AMOUNT } from '@shared/care/goals'
 import {
   CARE_SETTINGS_KEY,
@@ -135,11 +141,26 @@ function pendingSnooze(medId: string, state: MedicationState): MedicationLog | u
   return latest?.id === state.appliedSnoozeLogId ? undefined : latest
 }
 
-/** Regular logs answer by time; early logs answer their own slot. */
+/** Regular logs answer by time. Early logs answer their own slot. */
 const loggedSince = (medId: string, since: number) =>
   medLogStore
     .getState()
     .items.some((l) => l.medicationId === medId && !l.loggedEarly && (l.created >= since || l.takenAt >= since))
+
+/** An already batched dose can move outside the logging window after an edit. */
+function waitingBatchedSlot(med: Medication, state: MedicationState, now: number): number | null {
+  const { lastReminderSlot: slot, lastReminderSentAt: sentAt } = state
+  if (
+    !med.allowEarlySameDay ||
+    slot == null ||
+    sentAt === null ||
+    slot <= now ||
+    canLogDoseEarly(med, slot, now, careTimezone())
+  )
+    return null
+  if (loggedSince(med.id, sentAt) || earlyDoseHandled(medLogStore.getState().items, med.id, slot)) return null
+  return slot
+}
 
 /**
  * The next reminder after accounting for doses logged ahead of the engine's next tick.
@@ -157,7 +178,11 @@ function upcomingReminder(med: Medication, state: MedicationState, now: number):
 /** Next reminder time, taking a just-requested snooze into account. */
 export function nextDose(med: Medication, now = Date.now()): number | null {
   const state = effectiveState(med, now)
-  return pendingSnooze(med.id, state)?.snoozeUntil ?? upcomingReminder(med, state, now)
+  return (
+    pendingSnooze(med.id, state)?.snoozeUntil ??
+    waitingBatchedSlot(med, state, now) ??
+    upcomingReminder(med, state, now)
+  )
 }
 
 export type DoseStatusView = 'due' | 'upcoming' | 'later' | 'as-needed' | 'inactive' | 'finished'
@@ -174,7 +199,7 @@ export function doseStatus(med: Medication, now = Date.now()): DoseStatusView {
   const snooze = pendingSnooze(med.id, state)
   if (snooze) return snooze.snoozeUntil! <= now ? 'due' : snooze.snoozeUntil! <= now + 86_400_000 ? 'upcoming' : 'later'
   if (dueSince(med, now) !== null) return 'due'
-  const next = upcomingReminder(med, state, now)
+  const next = waitingBatchedSlot(med, state, now) ?? upcomingReminder(med, state, now)
   return next !== null && (next <= now + 86_400_000 || earlyDoseAt(med, now) !== null) ? 'upcoming' : 'later'
 }
 
@@ -185,6 +210,7 @@ export function dueSince(med: Medication, now = Date.now()): number | null {
   if (state.finished) return null
   const snooze = pendingSnooze(med.id, state)
   if (snooze) return snooze.snoozeUntil! <= now ? snooze.snoozeUntil! : null
+  if (waitingBatchedSlot(med, state, now) !== null) return null
   const since = reminderAnsweredFrom(state, med, careTimezone())
   if (
     since !== null &&
@@ -208,8 +234,9 @@ export function earlyDoseAt(med: Medication, now = Date.now()): number | null {
   const appliedSnooze = state.appliedSnoozeLogId ? medLogStore.get(state.appliedSnoozeLogId) : undefined
   if (appliedSnooze?.snoozeUntil === state.nextReminderAt) return null
 
-  const slot = advancePastEarlyDoses(med, careTimezone(), logs.items, state.nextReminderAt)
-  if (slot === null || slot <= now || careToday(slot) !== careToday(now) || dueSince(med, now) !== null) return null
+  const timezone = careTimezone()
+  const slot = advancePastEarlyDoses(med, timezone, logs.items, state.nextReminderAt)
+  if (slot === null || !canLogDoseEarly(med, slot, now, timezone) || dueSince(med, now) !== null) return null
   return slot
 }
 
@@ -239,13 +266,21 @@ export function logDose(
   med = latest ?? med
   const takenAt = earlyFor === undefined ? (options.takenAt ?? now) : now
   if (status === 'TAKEN' && nextAllowedDose(med, takenAt) !== null) return null
+  if (
+    earlyFor === undefined &&
+    med.allowEarlySameDay &&
+    med.scheduleKind !== 'AS_NEEDED' &&
+    dueSince(med, now) === null
+  )
+    return null
+  const state = effectiveState(med, now)
   const entry = {
     medicationId: med.id,
     medicationName: med.name,
     status,
     takenAt,
     notes: options.notes ?? '',
-    scheduledFor: earlyFor ?? effectiveState(med, now).lastReminderSentAt,
+    scheduledFor: earlyFor ?? state.lastReminderSentAt,
   }
   const log =
     earlyFor === undefined

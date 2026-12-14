@@ -13,6 +13,8 @@ import { fromDayInput, toDayInput } from './format'
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
+type EarlyLogging = 'off' | 'same-day' | 'limited'
+
 type FormState = {
   name: string
   dosage: string
@@ -26,7 +28,8 @@ type FormState = {
   startDate: string
   endDate: string
   isActive: boolean
-  allowEarlySameDay: boolean
+  earlyLogging: EarlyLogging
+  earlyWindowMinutes: string
   trackSupply: boolean
   quantityRemaining: string
   quantityPerDose: string
@@ -49,7 +52,8 @@ function initialState(med?: Medication): FormState {
     startDate: toDayInput(med?.startDate ?? null),
     endDate: toDayInput(med?.endDate ?? null),
     isActive: med?.isActive ?? true,
-    allowEarlySameDay: med?.allowEarlySameDay ?? false,
+    earlyLogging: med?.allowEarlySameDay ? (med.earlyWindowMinutes == null ? 'same-day' : 'limited') : 'off',
+    earlyWindowMinutes: String(med?.earlyWindowMinutes ?? 60),
     trackSupply: med ? med.quantityRemaining !== null : false,
     quantityRemaining: med?.quantityRemaining != null ? String(med.quantityRemaining) : '30',
     quantityPerDose: med ? String(med.quantityPerDose) : '1',
@@ -83,6 +87,12 @@ function validate(form: FormState, input: MedicationInput): string[] {
     errors.push('Invalid cron expression.')
   if (input.startDate && input.endDate && input.endDate < input.startDate)
     errors.push('End date must be after start date.')
+  if (
+    input.earlyWindowMinutes != null &&
+    (!Number.isSafeInteger(input.earlyWindowMinutes) || input.earlyWindowMinutes < 1)
+  ) {
+    errors.push('Enter a positive whole number of minutes for early logging.')
+  }
   if (form.trackSupply) {
     if (input.quantityRemaining === null || !(input.quantityRemaining >= 0) || input.quantityRemaining > 100_000)
       errors.push('Remaining supply must be between 0 and 100,000.')
@@ -130,7 +140,9 @@ export function MedicationForm({
       startDate: fromDayInput(form.startDate),
       endDate: fromDayInput(form.endDate, true),
       isActive: form.isActive,
-      allowEarlySameDay: kind !== 'AS_NEEDED' && form.allowEarlySameDay,
+      allowEarlySameDay: kind !== 'AS_NEEDED' && form.earlyLogging !== 'off',
+      earlyWindowMinutes:
+        kind !== 'AS_NEEDED' && form.earlyLogging === 'limited' ? Number(form.earlyWindowMinutes) : null,
       quantityRemaining: form.trackSupply ? Number(form.quantityRemaining) : null,
       quantityPerDose: form.trackSupply ? Number(form.quantityPerDose) : 1,
       refillThresholdDays: Number(form.refillThresholdDays) || 7,
@@ -330,18 +342,34 @@ export function MedicationForm({
       )}
 
       {form.scheduleKind !== 'AS_NEEDED' && (
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[0.86rem] font-medium">Allow same-day early logging</p>
-            <p className="text-[0.76rem] text-faint">
-              Log a dose before its scheduled time on that day in your reminder timezone.
-            </p>
-          </div>
-          <Switch
-            label="Allow same-day early logging"
-            checked={form.allowEarlySameDay}
-            onChange={(v) => set('allowEarlySameDay', v)}
-          />
+        <div className="space-y-3">
+          <Field
+            label="Early logging"
+            hint="Early logging is available on the scheduled day in your reminder timezone."
+          >
+            <Select
+              value={form.earlyLogging}
+              onChange={(e) => set('earlyLogging', e.target.value as EarlyLogging)}
+              className="w-full"
+            >
+              <option value="off">Off</option>
+              <option value="same-day">Any time on the scheduled day</option>
+              <option value="limited">Within a time window</option>
+            </Select>
+          </Field>
+          {form.earlyLogging === 'limited' && (
+            <Field label="Minutes before the scheduled time">
+              <TextInput
+                type="number"
+                min={1}
+                step={1}
+                required
+                value={form.earlyWindowMinutes}
+                onChange={(e) => set('earlyWindowMinutes', e.target.value)}
+                className="w-36"
+              />
+            </Field>
+          )}
         </div>
       )}
 

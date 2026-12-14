@@ -103,6 +103,13 @@ export function nextReminderAt(med: Medication, timezone: string, after: number)
   return getNextOccurrence(medicationSchedule(med, timezone), new Date(after))?.getTime() ?? null
 }
 
+export function canLogDoseEarly(med: Medication, slot: number, now: number, timezone: string): boolean {
+  if (!med.allowEarlySameDay || slot <= now) return false
+  const minutes = med.earlyWindowMinutes
+  if (minutes != null && (!Number.isSafeInteger(minutes) || slot - now > minutes * 60_000)) return false
+  return dayKey(getZonedParts(new Date(slot), timezone)) === dayKey(getZonedParts(new Date(now), timezone))
+}
+
 /** True when a regular TAKEN or SKIPPED log answers the reminder sent at `since`. */
 export function doseHandled(logs: MedicationLog[], medicationId: string, since: number): boolean {
   return logs.some(
@@ -263,11 +270,7 @@ export async function runCareTick(
       const firedAt = state.nextReminderAt ?? now
       if (firedAt > now) {
         if (earlyDoseHandled(await logs(), med.id, firedAt)) continue
-        if (
-          med.allowEarlySameDay &&
-          dayKey(getZonedParts(new Date(firedAt), tz)) !== dayKey(getZonedParts(new Date(now), tz))
-        )
-          continue
+        if (med.allowEarlySameDay && !canLogDoseEarly(med, firedAt, now, tz)) continue
       }
       // Advance from the scheduled time so delayed ticks don't drift, but never into the past.
       let next = nextReminderAt(med, tz, firedAt) ?? nextReminderAt(med, tz, now)
@@ -320,6 +323,8 @@ export async function runCareTick(
   // ---- missed-dose follow-ups and auto-missed logs ------------------------------------
   const followups = activeScheduled.filter((m) => {
     const s = states.get(m.id)!
+    const slot = s.lastReminderSlot
+    if (m.allowEarlySameDay && slot != null && slot > now && !canLogDoseEarly(m, slot, now, tz)) return false
     return (
       s.lastReminderSentAt !== null &&
       ((!s.followupSent && s.lastReminderSentAt <= now - config.followupDelayMs) ||
